@@ -1,0 +1,37 @@
+# Monthly: one pull request per area with the small updates together, big jumps on their own.
+# Security fixes come as soon as they are known, if Dependabot security updates are switched on.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /server
+    schedule: { interval: monthly }
+    groups:
+      server:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: monthly }
+    groups:
+      panel:
+        update-types: [minor, patch]
+        # Its look can change in any 0.x release, so it gets its own pull request
+        exclude-patterns: ["@immich/ui"]
+    ignore:
+      # Follows the Node version in the Dockerfile
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    ignore:
+      # Moving to another Node or Python line is a decision, not an update
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ["*"]

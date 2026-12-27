@@ -1,0 +1,13 @@
+services:
+  immissing:
+    image: ghcr.io/homelabineer/immissing:latest # or a certain version, such as :0.9.0
+    container_name: immissing
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./data:/data # must be writable by user 1000
+    environment:
+      TZ: Etc/UTC # your time zone, for quiet hours and dates in messages
+      # Optional: take the Immich API key from a Docker secret instead of the panel
+      # IMMICH_API_KEY_FILE: /run/secrets/immich_api_key
+    restart: unless-stopped

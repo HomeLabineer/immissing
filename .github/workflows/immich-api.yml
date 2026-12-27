@@ -1,0 +1,22 @@
+# Does the newest Immich still offer everything immissing reads? A failure emails the maintainer.
+name: immich api
+
+on:
+  schedule:
+    - cron: "17 14 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths: [scripts/check_immich_api.py, .github/workflows/immich-api.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Newest Immich
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/check_immich_api.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

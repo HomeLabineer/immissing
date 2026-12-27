@@ -1,0 +1,27 @@
+@import '@fontsource-variable/google-sans';
+@import 'tailwindcss';
+@import '@immich/ui/theme/default.css';
+
+@source '../node_modules/@immich/ui';
+
+@theme {
+  --font-sans: 'Google Sans Variable', system-ui, sans-serif;
+}
+
+:root {
+  font-family: var(--font-sans);
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--color-light);
+  color: var(--color-dark);
+}
+
+button:not(:disabled),
+[role='button']:not(:disabled) {
+  cursor: pointer;
+}

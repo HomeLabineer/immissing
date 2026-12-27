@@ -1,0 +1,18 @@
+name: Idea
+description: Something immissing could do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation matters more than the solution. A real example helps.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like it to do?
+  - type: markdown
+    attributes:
+      value: immissing only reads from Immich. Ideas that change photos or accounts in Immich won't fit.

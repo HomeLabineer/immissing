@@ -1,0 +1,48 @@
+name: Something is wrong
+description: An alert that was wrong, missing or never arrived, or an error in the panel
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Please leave out API keys, passwords, webhook addresses, and people's names and email addresses, in screenshots too.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      description: The steps, or when it happened and what the History page shows.
+  - type: input
+    id: version
+    attributes:
+      label: immissing version
+      description: At the bottom of the menu
+      placeholder: 0.9.0
+    validations:
+      required: true
+  - type: input
+    id: immich
+    attributes:
+      label: Immich version
+      placeholder: 4.0.1
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Channel, if it's about a message
+      options: [Not about a message, Email, ntfy, Gotify, Pushover, Telegram, Discord, Slack, Matrix, Webhook, Other (Apprise)]
+      default: 0
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics report
+      description: |
+        In the panel: Settings, About, "Make a diagnostics report". Or run `docker exec immissing immissing diagnostics`.
+        It leaves out names, addresses and keys, but read it through before you post it.
+      render: text
