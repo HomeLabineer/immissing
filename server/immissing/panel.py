@@ -38,6 +38,7 @@ HISTORY_KIND = {
     "recovered": "recovered",
     "undelivered": "undelivered",
     "update": "update",
+    "summary": "summary",
     "connected": "connected",
     "no_photos": "noPhotos",
     "noPhotos": "noPhotos",

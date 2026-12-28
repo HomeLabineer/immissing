@@ -12,7 +12,9 @@
     { value: 'never', label: 'Never' },
   ];
 
-  const wantsAny = $derived(store.admin.when !== 'never' || store.admin.quietPhones || store.admin.problems);
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((label, i) => ({ value: String(i), label }));
+
+  const wantsAny = $derived(store.admin.when !== 'never' || store.admin.quietPhones || store.admin.problems || store.admin.summary);
 
   let testing = $state(false);
 
@@ -76,6 +78,29 @@
     <Field label="immissing has a problem" description="Immich can't be reached, the API key stops working, or a message isn't delivered.">
       <Switch bind:checked={store.admin.problems} />
     </Field>
+  </Panel>
+
+  <Panel title="Weekly summary">
+    <Field
+      label="Send me a summary once a week"
+      description="Who is backing up and who isn't. It comes even when all is well, so if it doesn't, check that immissing is running."
+    >
+      <Switch bind:checked={store.admin.summary} />
+    </Field>
+    {#if store.admin.summary}
+      <div class="flex items-end gap-3">
+        <div class="w-44" role="group" aria-label="Day">
+          <Label label="Day" size="small" class="mb-1" />
+          <Select options={days} bind:value={() => String(store.admin.summaryDay), (day) => (store.admin.summaryDay = Number(day))} />
+        </div>
+        <Field label="Time" class="w-36"><Input type="time" bind:value={store.admin.summaryTime} /></Field>
+      </div>
+      <div class="bg-subtle rounded-xl p-4">
+        <Text size="small" color="muted" class="mb-1">Right now it would say:</Text>
+        <p class="font-semibold break-words">{store.weeklySummary.subject}</p>
+        <p class="mt-2 break-words whitespace-pre-wrap">{store.weeklySummary.body}</p>
+      </div>
+    {/if}
   </Panel>
 
   <Panel title="Where to reach you">

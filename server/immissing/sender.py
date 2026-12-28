@@ -20,18 +20,20 @@ from .messages import (
     DEFAULT_HELP_URL,
     EDITABLE,
     Message,
+    day,
     fill,
     person_values,
     problem_message,
     quiet_phone_message,
     recovered_message,
+    summary_message,
     test_message,
     undelivered_message,
     update_message,
     wording,
 )
 from .panel import PROBLEM_TEXT, address_for, channels_raw, is_verified
-from .rules import Event
+from .rules import Event, standing
 from .store import Store
 
 log = logging.getLogger("immissing.sender")
@@ -97,7 +99,7 @@ class Sender:
         return {"name": row["name"], "email": row["email"]} if row else {"name": "", "email": ""}
 
     def help_contact(self) -> dict[str, str]:
-        """Who messages tell people to ask: the admin's own choice in Settings, else Immich's admin account."""
+        """Who messages tell people to ask: the admin's own choice under Messages, else Immich's admin account."""
         own = self.store.get_meta("help_contact") or {}
         detected = self.immich_admin()
         name, email = str(own.get("name") or "").strip(), str(own.get("email") or "").strip()
@@ -211,7 +213,34 @@ class Sender:
             return undelivered_message(detail["what"], detail["person"], detail["channel"], detail["error"])
         if event.kind == "update":
             return update_message(event.detail, __version__, updates.page(event.detail))
+        if event.kind == "summary":
+            return self.summary(event.at, tz)
         raise ValueError(f"no wording for {event.kind}")
+
+    def summary(self, now: datetime, tz: tzinfo) -> Message:
+        """Everyone watched, with a line for each person who isn't backing up, longest silence first."""
+        fine = 0
+        rest: list[tuple[int, datetime, str]] = []
+        watched = [p for p in self.store.people() if p.watch]
+        for p in watched:
+            phone = any(d.kind == "phone" and not d.gone for d in self.store.devices(p.id))
+            how = standing(p, self.store.defaults, phone, now)
+            if how == "ok":
+                fine += 1
+                continue
+            since = p.last_upload or p.quiet_since or p.watching_since
+            if how == "missing":
+                days = max(0, (now - since).days)
+                text = f"no uploads for {days} day{'' if days == 1 else 's'}"
+            elif how == "snoozed" and p.snoozed_until:
+                text = f"snoozed until {day(p.snoozed_until, tz)}"
+            else:
+                text = "no phone signed in" if how == "no_phone" else "waiting for the first upload"
+            name = (self.store.person_info(p.id) or {}).get("name", "")
+            rest.append((("missing", "no_phone", "waiting", "snoozed").index(how), since, f"{name}: {text}"))
+        problem = self.store.get_meta("outage_problem")
+        return summary_message(fine, len(watched), [line for _, _, line in sorted(rest)],
+                               PROBLEM_TEXT.get(problem, problem) if problem else None)
 
     def _about(self, event: Event, info: dict[str, Any] | None) -> str:
         if event.kind == "problem":
@@ -220,6 +249,8 @@ class Sender:
             return "Immich is back"
         if event.kind == "update":
             return f"immissing {event.detail} is available"
+        if event.kind == "summary":
+            return "Weekly summary"
         about = info["name"] if info else "immissing"
         if event.kind == "quiet_phone":
             device = next((d for d in self.store.devices() if d.id == event.device_id), None)

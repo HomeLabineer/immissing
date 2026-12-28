@@ -14,7 +14,7 @@
 {#snippet duration(label: string, description: string, value: Duration)}
   <div class="flex flex-col gap-1">
     <div class="flex items-end gap-3">
-      <Field {label} class="w-28 shrink-0">
+      <Field {label} class="w-28 shrink-0 whitespace-nowrap">
         <NumberInput bind:value={value.amount} min={1} />
       </Field>
       <div class="w-32" role="group" aria-label="{label} unit">
@@ -35,7 +35,7 @@
   <Text size="small" color="muted">Reminders per silence. Use 0 to keep going until uploads start again.</Text>
 </div>
 
-{@render duration('No photos after', 'When a phone reconnects, wait this long for its first upload before following up. Backup may be waiting for Wi-Fi or a charger.', rules.backAfter)}
+{@render duration('Follow up after reconnecting', 'When a phone is back in contact, wait this long for its first upload before saying that nothing has arrived. Backup may be waiting for Wi-Fi or a charger.', rules.backAfter)}
 
 <Field label="Quiet hours" description="Hold messages overnight and send them in the morning.">
   <Switch bind:checked={rules.quietHours} />

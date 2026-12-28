@@ -209,6 +209,14 @@ def undelivered_message(what: str, person: str, channel: str, error: str) -> Mes
     )
 
 
+def summary_message(fine: int, watched: int, lines: list[str], problem: str | None) -> Message:
+    """The weekly summary. The panel shows the same text as a preview (weeklySummary in store.svelte.ts)."""
+    body = lines or ["Everyone you watch is backing up. Nothing to do." if watched else "Nobody is being watched. Switch people on under Users."]
+    if problem:
+        body = [f"{problem}, so this may be out of date.", *body]
+    return Message(f"immissing this week: {fine} of {watched} backing up", "\n".join(body))
+
+
 def update_message(latest: str, running: str, page: str) -> Message:
     return Message(
         f"immissing {latest} is available",

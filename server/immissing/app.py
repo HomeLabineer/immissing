@@ -22,7 +22,7 @@ from . import __version__
 from .auth import MIN_PASSWORD, Auth, PasswordTooShort
 from . import mail, updates
 from .diagnostics import RecentLog, report
-from .immich import ImmichClient, ImmichError
+from .immich import ImmichClient, ImmichError, api_base
 from .panel import (
     PROBLEM_TEXT,
     channel_out,
@@ -34,7 +34,7 @@ from .panel import (
     person_out,
     update_person,
 )
-from .rules import AdminRules, Event, Rules, in_quiet_hours
+from .rules import AdminRules, Event, Rules, in_quiet_hours, last_summary_time
 from .messages import DEFAULT_HELP_URL, PLACEHOLDERS
 from .sender import Result, Sender, SendFn
 from .store import Store, admin_to_panel, rules_to_panel
@@ -88,6 +88,26 @@ class AppState:
         return os.environ.get("IMMICH_URL") or self.store.get_meta("immich_url", "")
 
     @property
+    def url_from_env(self) -> bool:
+        return bool(os.environ.get("IMMICH_URL"))
+
+    def choose_connection(self, url: str, key: str) -> tuple[str, str]:
+        """The address and key to use for what was typed. IMMICH_URL always wins, and the saved key
+        only ever goes to the saved address. ValueError says what is missing."""
+        saved = self.immich_url
+        url = saved if self.url_from_env else url.strip().rstrip("/") or saved
+        if not self.url_from_env and not url.startswith(("http://", "https://")):
+            raise ValueError("The Immich address starts with http:// or https://")
+        if key and not self.key_from_secret:
+            return url, key
+        if saved and api_base(url) != api_base(saved):
+            raise ValueError("The API key comes from a Docker secret, so change the address with IMMICH_URL." if self.key_from_secret
+                             else "To use another address, paste the API key again. The saved one only goes to the saved address.")
+        if not self.immich_key:
+            raise ValueError("Enter the Immich address and an API key.")
+        return url, self.immich_key
+
+    @property
     def key_from_secret(self) -> bool:
         return bool(os.environ.get("IMMICH_API_KEY_FILE"))
 
@@ -113,8 +133,8 @@ class AppState:
         except (ZoneInfoNotFoundError, ValueError):
             return ZoneInfo("UTC")
 
-    def client(self, url: str | None = None, key: str | None = None) -> ImmichClient | None:
-        url, key = url or self.immich_url, key or self.immich_key
+    def client(self) -> ImmichClient | None:
+        url, key = self.immich_url, self.immich_key
         if not url or not key:
             return None
         return ImmichClient(url, key, transport=self.config.transport())
@@ -128,7 +148,32 @@ class AppState:
             if client is not None:
                 async with client:
                     await check(self.store, client, datetime.now(timezone.utc), self.tz)
+            try:
+                self.weekly_summary(datetime.now(timezone.utc))
+            except Exception:  # never let this stop the alerts
+                log.exception("Weekly summary crashed")
             await self.sender.process(datetime.now(timezone.utc), self.tz, self.immich_url)
+
+    # weekly summary --------------------------------------------------------------
+
+    def save_admin(self, admin: AdminRules, now: datetime) -> None:
+        before = self.store.admin
+        self.store.admin = admin
+        if (admin.summary, admin.summary_day, admin.summary_time) != (before.summary, before.summary_day, before.summary_time):
+            self.store.set_time("summary_after", now)  # the next one is at the new time, never one already past
+
+    def weekly_summary(self, now: datetime) -> None:
+        """Queues the summary once its time has come. If immissing was off then, it goes out once it's back."""
+        admin = self.store.admin
+        if not admin.summary or not self.immich_url or not self.immich_key or not self.sender.admin_targets():
+            return
+        after = self.store.get_time("summary_after")
+        if after is not None and last_summary_time(admin, now, self.tz) <= after:
+            return
+        with self.store.transaction():
+            self.store.set_time("summary_after", now)
+            if after is not None:
+                self.store.add_event(Event("summary", now, to_admin=True))
 
     # updates -------------------------------------------------------------------
 
@@ -187,7 +232,7 @@ class AppState:
             "version": __version__,
             "connected": bool(self.immich_url and self.immich_key),
             "keyFromSecret": self.key_from_secret,
-            "urlFromEnv": bool(os.environ.get("IMMICH_URL")),
+            "urlFromEnv": self.url_from_env,
             "lastCheck": iso(self.store.get_time("last_check")),
             "problem": PROBLEM_TEXT.get(problem, problem) if problem else None,
             "outageSince": iso(self.store.get_time("outage_since")),
@@ -354,13 +399,17 @@ def create_app(config: Config | None = None) -> FastAPI:
         await app_state.check_now()
         return app_state.state()
 
+    def connection(data: dict[str, Any]) -> tuple[str, str]:
+        try:
+            return app_state.choose_connection(str(data.get("url") or ""), str(data.get("apiKey") or "").strip())
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
     @app.post("/api/immich/check", dependencies=auth)
     async def immich_check(request: Request) -> dict[str, Any]:
         data = await body(request)
-        client = app_state.client(str(data.get("url") or ""), str(data.get("apiKey") or ""))
-        if client is None:
-            raise HTTPException(400, "Enter the Immich address and an API key.")
-        async with client:
+        url, key = connection(data)
+        async with ImmichClient(url, key, transport=config.transport()) as client:
             try:
                 snapshot = await client.read()
             except ImmichError as e:
@@ -374,12 +423,10 @@ def create_app(config: Config | None = None) -> FastAPI:
     @app.put("/api/immich", dependencies=auth)
     async def immich_save(request: Request) -> dict[str, Any]:
         data = await body(request)
-        url = str(data.get("url") or "").strip().rstrip("/")
-        if not url.startswith(("http://", "https://")):
-            raise HTTPException(400, "The Immich address starts with http:// or https://")
-        app_state.store.set_meta("immich_url", url)
-        key = str(data.get("apiKey") or "").strip()
-        if key and not app_state.key_from_secret:
+        url, key = connection(data)
+        if not app_state.url_from_env:
+            app_state.store.set_meta("immich_url", url)
+        if not app_state.key_from_secret:
             app_state.store.set_meta("immich_key", key)
         await app_state.check_now()
         return app_state.state()
@@ -423,7 +470,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     @app.put("/api/admin", dependencies=auth)
     async def admin_save(request: Request) -> dict[str, bool]:
         try:
-            app_state.store.admin = AdminRules.from_panel(await body(request))
+            app_state.save_admin(AdminRules.from_panel(await body(request)), datetime.now(timezone.utc))
         except (KeyError, TypeError, ValueError) as e:
             raise HTTPException(400, f"Can't save that: {e}") from e
         return {"ok": True}

@@ -155,6 +155,7 @@ def report(store: Store, now: datetime, tz: tzinfo, immich_url: str, connected: 
         _rules(store.defaults),
         f"admin: {admin['when']} (ignored after {admin['ignoredAfter']}), all clear {'on' if admin['allClear'] else 'off'}, "
         f"quiet phones {'on' if admin['quietPhones'] else 'off'}, problems {'on' if admin['problems'] else 'off'}",
+        f"weekly summary: {'on' if admin['summary'] else 'off'}",
         f"own wording: {'yes' if store.get_meta('messages') else 'no'}, "
         f"channels with their own: {len(store.get_meta('channel_messages') or {})}",
     ])

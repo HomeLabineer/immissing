@@ -8,6 +8,8 @@ services:
       - ./data:/data # must be writable by user 1000
     environment:
       TZ: Etc/UTC # your time zone, for quiet hours and dates in messages
+      # Optional: lock the Immich address, so it can't be changed in the panel
+      # IMMICH_URL: https://photos.example.com
       # Optional: take the Immich API key from a Docker secret instead of the panel
       # IMMICH_API_KEY_FILE: /run/secrets/immich_api_key
     restart: unless-stopped

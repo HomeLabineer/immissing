@@ -8,9 +8,9 @@ export const placeholders: { key: string; help: string }[] = [
   { key: 'app_last_seen', help: "When the phone's Immich app last made contact" },
   { key: 'immich_url', help: 'Your Immich address' },
   { key: 'repeat_number', help: 'Which reminder this is' },
-  { key: 'help_url', help: 'Your page of phone tips (set it in Settings)' },
+  { key: 'help_url', help: 'Your page of phone tips (set it below)' },
   { key: 'phone_note', help: 'Setup steps when no phone of theirs is signed in, otherwise nothing' },
-  { key: 'admin_contact', help: 'Who to ask for help: name and email (Settings)' },
+  { key: 'admin_contact', help: 'Who to ask for help: name and email (set it below)' },
   { key: 'admin_name', help: 'Who to ask for help: name' },
   { key: 'admin_email', help: 'Who to ask for help: email' },
 ];
@@ -22,7 +22,7 @@ export const kinds: { key: MessageKind; label: string; help: string }[] = [
   { key: 'alert', label: 'Alert', help: 'The first message' },
   { key: 'reminder', label: 'Reminder', help: 'Each repeat after that' },
   { key: 'connected', label: 'Connected', help: 'After an alert, when their phone is in contact again. Skipped if a photo arrives within half an hour' },
-  { key: 'noPhotos', label: 'No photos yet', help: 'When their phone is connected but nothing arrives. The wait is set in Alert rules' },
+  { key: 'noPhotos', label: 'No photos yet', help: 'When their phone is connected but nothing arrives. The wait is "Follow up after reconnecting" in Alert rules' },
   { key: 'allClear', label: 'All clear', help: 'When uploads start again' },
 ];
 

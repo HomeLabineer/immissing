@@ -10,10 +10,12 @@
     keySaved?: boolean;
     /** The key comes from a Docker secret and can't be changed here */
     keyFromSecret?: boolean;
+    /** The address comes from IMMICH_URL and can't be changed here */
+    urlFromEnv?: boolean;
     /** Asks the server to try the connection. Missing in the demo. */
     onCheck?: (url: string, apiKey: string) => Promise<{ ok: boolean; message: string }>;
   };
-  let { url = $bindable(), apiKey = $bindable(), checked = $bindable(false), keySaved = false, keyFromSecret = false, onCheck }: Props = $props();
+  let { url = $bindable(), apiKey = $bindable(), checked = $bindable(false), keySaved = false, keyFromSecret = false, urlFromEnv = false, onCheck }: Props = $props();
 
   let result = $state<{ ok: boolean; message: string } | null>(null);
   let checking = $state(false);
@@ -40,11 +42,19 @@
   const permissions = ['adminUser.read', 'server.statistics', 'library.read', 'library.statistics', 'adminSession.read'];
 </script>
 
-<Field label="Immich address"><Input type="url" bind:value={url} placeholder="https://photos.example.com" oninput={() => ((checked = false), (result = null))} /></Field>
+{#if urlFromEnv}
+  <div>
+    <Text size="small" fontWeight="medium">Immich address</Text>
+    <Text class="break-all">{url}</Text>
+    <Text size="small" color="muted">Locked. It comes from IMMICH_URL in the container's settings, so it's changed there.</Text>
+  </div>
+{:else}
+  <Field label="Immich address"><Input type="url" bind:value={url} placeholder="https://photos.example.com" oninput={() => ((checked = false), (result = null))} /></Field>
+{/if}
 {#if keyFromSecret}
   <Text size="small">The API key comes from a Docker secret, so it's changed there.</Text>
 {:else}
-  <Field label="Admin API key" description={keySaved ? 'Saved. Leave it empty to keep it, or paste a new one.' : 'Never shown again after saving.'}>
+  <Field label="Admin API key" description={keySaved ? `Saved. Leave it empty to keep it.${urlFromEnv ? '' : ' For another address, paste the key again.'}` : 'Never shown again after saving.'}>
     <PasswordInput bind:value={apiKey} autocomplete="off" placeholder={keySaved ? 'Saved' : undefined} oninput={() => ((checked = false), (result = null))} />
   </Field>
 {/if}

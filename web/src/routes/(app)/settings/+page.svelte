@@ -38,6 +38,9 @@
     }
   };
 
+  // Browsers leave some valid names out of their list, such as Etc/UTC from the example compose file
+  const timeZones = $derived([...new Set([store.timeZone, ...Intl.supportedValuesOf('timeZone')])].sort());
+
   let current = $state('');
   let next = $state('');
   let repeat = $state('');
@@ -90,6 +93,7 @@
       bind:checked
       keySaved={!demo && !!store.server?.connected}
       keyFromSecret={store.server?.keyFromSecret}
+      urlFromEnv={store.server?.urlFromEnv}
       onCheck={checkConnection}
     />
     {#if store.server?.immichVersion}
@@ -100,28 +104,9 @@
     {/snippet}
   </Panel>
 
-  {#if !demo}
-    <Panel
-      title="Who people ask for help"
-      description="Messages to people end with “Need a hand? Ask …”, and people without a phone are told who resets their password. Empty uses your Immich admin account."
-    >
-      <div class="grid gap-4 sm:grid-cols-2">
-        <Field label="Name"><Input bind:value={store.helpContact.name} placeholder={store.immichAdmin.name || 'Your name'} /></Field>
-        <Field label="Email"><Input type="email" bind:value={store.helpContact.email} placeholder={store.immichAdmin.email || 'you@example.com'} /></Field>
-      </div>
-      <Text size="small" color="muted">Messages say: Ask {store.contact.text}.</Text>
-    </Panel>
-
-    <Panel title="Phone tips" description={"Where {help_url} in messages points. Empty uses Immich's own page about phone backup."}>
-      <Field label="Help page address">
-        <Input type="url" bind:value={store.helpUrl} placeholder={store.server?.defaultHelpUrl} />
-      </Field>
-    </Panel>
-  {/if}
-
   <Panel title="Time zone" description="Used for quiet hours and the dates in messages.">
     <div class="max-w-80" role="group" aria-label="Time zone">
-      <Select options={Intl.supportedValuesOf('timeZone')} bind:value={store.timeZone} />
+      <Select options={timeZones} bind:value={store.timeZone} />
     </div>
   </Panel>
 

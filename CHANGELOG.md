@@ -3,6 +3,18 @@
 Version numbers: `0.x` while immissing is in beta. The middle number goes up for a release with
 new features, the last one for fixes only.
 
+## Unreleased
+
+- The menu has two groups: Users, Devices and History, then everything you set up once.
+- "Who people ask for help" and the phone tips page moved from Settings to Messages.
+- A weekly summary for the admin, under Admin alerts. Off until you turn it on. It comes even when all is
+  well, so a missing one tells you to check that immissing is running.
+- `IMMICH_URL` locks the Immich address: Settings shows it, and the panel can't change it or test another one.
+- The saved API key is only ever sent to the saved address. To use another address, paste the key again.
+- "No photos after" in Alert rules is now "Follow up after reconnecting".
+- Fixed: the time zone looked empty in Settings when it was `Etc/UTC`, as in the example compose file.
+- Fixed: on a phone, the last message types under Messages were cut off.
+
 ## 0.10.0 (2026-12-28)
 
 - Check for a new version in Settings > Updates, by hand or once a day. The daily check is off until you

@@ -168,7 +168,7 @@ class Store {
   users = $state<User[]>(demo ? demoUsers() : []);
   devices = $state<Device[]>(demo ? demoDevices() : []);
   rules = $state<Rules>(defaultRules());
-  admin = $state<AdminRules>({ when: 'all', ignoredAfter: 2, allClear: true, quietPhones: false, problems: true });
+  admin = $state<AdminRules>({ when: 'all', ignoredAfter: 2, allClear: true, quietPhones: false, problems: true, summary: false, summaryDay: 0, summaryTime: '09:00' });
   channels = $state<Channel[]>(demo ? demoChannels() : []);
   /** Wording used unless a channel has its own */
   messages = $state<MessageSet>(defaultMessages());
@@ -450,7 +450,7 @@ class Store {
 
   /** One line on what the admin will hear, and how */
   get adminSummary(): string {
-    const { when, ignoredAfter, quietPhones, problems } = this.admin;
+    const { when, ignoredAfter, quietPhones, summary } = this.admin;
     if (this.adminChannels.length === 0) {
       return 'No channel can reach you yet.';
     }
@@ -459,8 +459,35 @@ class Store {
       when !== 'all' && 'alerts for people with no channel of their own',
       when === 'ignored' && `anyone who ignores ${ignoredAfter} ${ignoredAfter === 1 ? 'reminder' : 'reminders'}`,
       quietPhones && 'quiet phones',
+      summary && 'the week in a summary',
     ].filter(Boolean);
     return `You're told about ${about.join(', ').replace(/, ([^,]*)$/, ' and $1')}, by ${this.adminChannels.map(({ name }) => name).join(' and ')}.`;
+  }
+
+  /** What the weekly summary would say right now. The server writes the real one, in summary() in sender.py. */
+  get weeklySummary(): Message {
+    const watched = this.users.filter(({ watch }) => watch);
+    const order: StatusKey[] = ['overdue', 'noPhone', 'waiting', 'snoozed'];
+    const rest = watched
+      .map((person) => ({ person, status: this.status(person) }))
+      .filter(({ status }) => order.includes(status))
+      .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || this.since(a.person).getTime() - this.since(b.person).getTime());
+    const text = ({ person, status }: { person: User; status: StatusKey }) => {
+      if (status === 'snoozed') {
+        return `snoozed until ${shortDate(person.snoozedUntil!)}`;
+      }
+      if (status !== 'overdue') {
+        return status === 'noPhone' ? 'no phone signed in' : 'waiting for the first upload';
+      }
+      const days = Math.max(0, daysBetween(this.since(person), this.now));
+      return `no uploads for ${days} ${days === 1 ? 'day' : 'days'}`;
+    };
+    const nothing = watched.length > 0 ? 'Everyone you watch is backing up. Nothing to do.' : 'Nobody is being watched. Switch people on under Users.';
+    const body = rest.length > 0 ? rest.map((row) => `${row.person.name}: ${text(row)}`) : [nothing];
+    if (this.server?.problem) {
+      body.unshift(`${this.server.problem}, so this may be out of date.`);
+    }
+    return { subject: `immissing this week: ${watched.length - rest.length} of ${watched.length} backing up`, body: body.join('\n') };
   }
 
   next(person: User): string {

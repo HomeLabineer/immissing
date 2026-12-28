@@ -42,6 +42,11 @@ export type AdminRules = {
   quietPhones: boolean;
   /** immissing's own trouble: Immich unreachable, key refused, message not delivered */
   problems: boolean;
+  /** One message a week on how everyone is doing, sent even when all is well */
+  summary: boolean;
+  /** 0 is Sunday */
+  summaryDay: number;
+  summaryTime: string;
 };
 
 export type User = {
@@ -118,7 +123,7 @@ export type Audience = 'user' | 'admin';
 export type Message = { subject: string; body: string };
 export type MessageSet = Record<Audience, Record<MessageKind, Message>>;
 
-export type HistoryKind = MessageKind | 'test' | 'ignored' | 'quietPhone' | 'problem' | 'recovered' | 'undelivered' | 'update';
+export type HistoryKind = MessageKind | 'test' | 'ignored' | 'quietPhone' | 'problem' | 'recovered' | 'undelivered' | 'update' | 'summary';
 export type HistoryStatus = 'sent' | 'failed' | 'held' | 'skipped' | 'queued';
 
 export type HistoryEntry = {

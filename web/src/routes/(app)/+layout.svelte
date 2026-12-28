@@ -5,7 +5,7 @@
   import { links, version } from '#lib/about.ts';
   import { timeAgo } from '#lib/format.ts';
   import { demo, store } from '#lib/store.svelte.ts';
-  import { AppShell, AppShellHeader, AppShellSidebar, Button, Container, IconButton, Link, LoadingSpinner, NavbarItem, Text, ThemeSwitcher } from '@immich/ui';
+  import { AppShell, AppShellHeader, AppShellSidebar, Button, Container, IconButton, Link, LoadingSpinner, NavbarGroup, NavbarItem, Text, ThemeSwitcher } from '@immich/ui';
   import { onMount } from 'svelte';
   import { mdiAccountMultipleOutline, mdiBellCogOutline, mdiCellphoneLink, mdiCogOutline, mdiHistory, mdiLogout, mdiMenu, mdiMessageTextOutline, mdiSendOutline, mdiShieldAccountOutline } from '@mdi/js';
 
@@ -50,14 +50,17 @@
     }
   });
 
-  const pages = [
+  const everyday = [
     { title: 'Users', href: '/users', icon: mdiAccountMultipleOutline },
     { title: 'Devices', href: '/devices', icon: mdiCellphoneLink },
-    { title: 'Alert rules', href: '/rules', icon: mdiBellCogOutline },
-    { title: 'Admin alerts', href: '/admin-alerts', icon: mdiShieldAccountOutline },
-    { title: 'Channels', href: '/channels', icon: mdiSendOutline },
-    { title: 'Messages', href: '/messages', icon: mdiMessageTextOutline },
     { title: 'History', href: '/history', icon: mdiHistory },
+  ];
+  // In the order a new admin needs them
+  const setup = [
+    { title: 'Channels', href: '/channels', icon: mdiSendOutline },
+    { title: 'Alert rules', href: '/rules', icon: mdiBellCogOutline },
+    { title: 'Messages', href: '/messages', icon: mdiMessageTextOutline },
+    { title: 'Admin alerts', href: '/admin-alerts', icon: mdiShieldAccountOutline },
     { title: 'Settings', href: '/settings', icon: mdiCogOutline },
   ];
 </script>
@@ -82,7 +85,11 @@
 
   <AppShellSidebar bind:open border={false} class="h-full">
     <nav class="flex h-full w-64 flex-col pe-4 pt-4" inert={!open}>
-      {#each pages as page (page.href)}
+      {#each everyday as page (page.href)}
+        <NavbarItem {...page} />
+      {/each}
+      <NavbarGroup title="Setup" class="pt-6 pb-2" color="muted" />
+      {#each setup as page (page.href)}
         <NavbarItem {...page} />
       {/each}
       <div class="mt-auto flex flex-col items-start gap-2 p-5">
