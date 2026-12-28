@@ -184,6 +184,8 @@ class Store {
 
   /** Where {help_url} points. Empty means Immich's own backup page. */
   helpUrl = $state('');
+  /** Ask GitHub once a day whether there is a newer immissing. Off unless the admin turns it on. */
+  updateCheck = $state(false);
   /** Who messages tell people to ask. Empty means Immich's admin account. */
   helpContact = $state({ name: '', email: '' });
 
@@ -234,6 +236,7 @@ class Store {
     this.immichUrl = state.immichUrl;
     this.timeZone = state.timeZone;
     this.helpUrl = state.status.helpUrl ?? '';
+    this.updateCheck = state.status.updateCheck ?? false;
     this.helpContact = state.status.helpContact ?? { name: '', email: '' };
     this.#saved = new Map(this.#pieces().map(({ key, json }) => [key, json]));
     this.loaded = true;
@@ -278,6 +281,7 @@ class Store {
       },
       { key: 'timeZone', json: this.timeZone, save: () => api.put('/api/settings', { timeZone: this.timeZone }) },
       { key: 'helpUrl', json: this.helpUrl, save: () => api.put('/api/settings', { helpUrl: this.helpUrl }) },
+      { key: 'updateCheck', json: String(this.updateCheck), save: () => api.put('/api/settings', { updateCheck: this.updateCheck }) },
       { key: 'helpContact', json: JSON.stringify(this.helpContact), save: () => api.put('/api/settings', { helpContact: this.helpContact }) },
     ];
     return pieces;

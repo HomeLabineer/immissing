@@ -11,8 +11,8 @@
 
 <ul class="divide-y rounded-2xl border">
   {#each groups as group (group.key)}
-    {@const texts = groupMessages(group)}
-    {@const overall = partly(group) ? { label: 'Partly sent', color: 'warning' as const } : statusLooks[groupStatus(group)]}
+    {const texts = $derived(groupMessages(group))}
+    {const overall = $derived(partly(group) ? { label: 'Partly sent', color: 'warning' as const } : statusLooks[groupStatus(group)])}
     <li class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 p-4">
       <div class="min-w-0">
         <p class="font-medium break-words">{title(group)}</p>
@@ -21,7 +21,7 @@
       <Badge size="small" color={overall.color} class="self-start">{overall.label}</Badge>
       <ul class="col-span-2 flex flex-col gap-1">
         {#each group.rows as row (row.id)}
-          {@const look = statusLooks[statusOf(row)]}
+          {const look = $derived(statusLooks[statusOf(row)])}
           <li class="flex flex-wrap items-baseline gap-x-2 text-sm">
             <span class="font-medium {look.color === 'success' ? 'text-success' : look.color === 'danger' ? 'text-danger' : look.color === 'warning' ? 'text-warning' : 'text-gray-600 dark:text-gray-400'}">{look.label}</span>
             <span class="break-words">to {row.to}{row.channel ? ` by ${row.channel}` : ''}</span>

@@ -16,6 +16,7 @@ export const kindLabels: Record<HistoryKind, string> = {
   problem: 'Problem',
   recovered: 'Fixed',
   undelivered: "Couldn't reach",
+  update: 'Update',
 };
 
 export const statusLooks: Record<HistoryStatus, { label: string; color: Color }> = {
@@ -28,9 +29,9 @@ export const statusLooks: Record<HistoryStatus, { label: string; color: Color }>
 
 export const statusOf = (entry: HistoryEntry): HistoryStatus => entry.status ?? (entry.ok ? 'sent' : 'failed');
 
-/** The title of a row: "Alert: Walt Brennan", or just the text for tests and fixes */
+/** The title of a row: "Alert: Walt Brennan", or just the text for tests, fixes and updates */
 export const title = (group: HistoryGroup) =>
-  group.kind === 'test' || group.kind === 'recovered' ? group.about : `${kindLabels[group.kind]}: ${group.about}`;
+  ['test', 'recovered', 'update'].includes(group.kind) ? group.about : `${kindLabels[group.kind]}: ${group.about}`;
 
 /** The worst thing that happened to any of its messages */
 export const groupStatus = (group: HistoryGroup): HistoryStatus => {

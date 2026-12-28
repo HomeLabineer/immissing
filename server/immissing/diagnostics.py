@@ -138,6 +138,7 @@ def report(store: Store, now: datetime, tz: tzinfo, immich_url: str, connected: 
         f"Python {platform.python_version()}, {platform.system()} {platform.machine()}, SQLite {sqlite3.sqlite_version}, "
         + ", ".join(f"{name} {_version(name)}" for name in LIBRARIES),
         f"Local time UTC{offset[:3]}:{offset[3:]}, database version {store.get_meta('schema_version')}",
+        f"Daily update check {'on' if store.get_meta('update_check') is True else 'off'}, newest version seen {store.get_meta('update_latest') or 'none'}",
     ]
 
     problem = store.get_meta("outage_problem")

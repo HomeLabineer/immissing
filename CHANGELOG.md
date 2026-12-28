@@ -3,6 +3,12 @@
 Version numbers: `0.x` while immissing is in beta. The middle number goes up for a release with
 new features, the last one for fixes only.
 
+## 0.10.0 (2026-12-28)
+
+- Check for a new version in Settings > Updates, by hand or once a day. The daily check is off until you
+  turn it on, and sends you one message per version. It only asks GitHub for the latest version number,
+  sends nothing about you or your server, and never installs anything.
+
 ## 0.9.0 (2026-12-27)
 
 - Diagnostics report for GitHub issues, in Settings > About or with `immissing diagnostics`: versions,

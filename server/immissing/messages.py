@@ -207,3 +207,11 @@ def undelivered_message(what: str, person: str, channel: str, error: str) -> Mes
         f"immissing couldn't reach {person}",
         f"The {what} for {person} by {channel} didn't go out: {error}",
     )
+
+
+def update_message(latest: str, running: str, page: str) -> Message:
+    return Message(
+        f"immissing {latest} is available",
+        f"You have {running}. To update, pull the new image and restart the container. "
+        f"You can turn off these messages in Settings > Updates. What's new: {page}",
+    )

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, tzinfo
 from typing import Any
 
-from . import channels, mail
+from . import __version__, channels, mail, updates
 from .messages import (
     DEFAULT_HELP_URL,
     EDITABLE,
@@ -27,6 +27,7 @@ from .messages import (
     recovered_message,
     test_message,
     undelivered_message,
+    update_message,
     wording,
 )
 from .panel import PROBLEM_TEXT, address_for, channels_raw, is_verified
@@ -208,6 +209,8 @@ class Sender:
         if event.kind == "undelivered":
             detail = json.loads(event.detail)
             return undelivered_message(detail["what"], detail["person"], detail["channel"], detail["error"])
+        if event.kind == "update":
+            return update_message(event.detail, __version__, updates.page(event.detail))
         raise ValueError(f"no wording for {event.kind}")
 
     def _about(self, event: Event, info: dict[str, Any] | None) -> str:
@@ -215,6 +218,8 @@ class Sender:
             return PROBLEM_TEXT.get(event.detail, event.detail)
         if event.kind == "recovered":
             return "Immich is back"
+        if event.kind == "update":
+            return f"immissing {event.detail} is available"
         about = info["name"] if info else "immissing"
         if event.kind == "quiet_phone":
             device = next((d for d in self.store.devices() if d.id == event.device_id), None)

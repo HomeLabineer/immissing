@@ -228,8 +228,8 @@
         <Text>No channel can message people yet. <Link href="/channels">Add one</Link></Text>
       {/if}
       {#each personal as channel (channel.id)}
-        {@const def = channelDefs[channel.type].user!}
-        {@const entry = person.reach[channel.id]}
+        {const def = $derived(channelDefs[channel.type].user!)}
+        {const entry = $derived(person.reach[channel.id])}
         <div class="flex flex-col gap-3">
           <Field label={channel.name} description={channel.enabled ? undefined : 'This channel is switched off for everyone.'}>
             <Switch bind:checked={() => !!entry?.on, (on) => setOn(channel.id, on)} />

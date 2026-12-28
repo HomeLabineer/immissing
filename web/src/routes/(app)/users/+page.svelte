@@ -74,7 +74,7 @@
 
 <ul class="divide-y overflow-hidden rounded-2xl border">
   {#each people as person (person.id)}
-    {@const appLastSeen = store.appLastSeen(person)}
+    {const appLastSeen = $derived(store.appLastSeen(person))}
     <li class="hover:bg-subtle relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 p-4 @3xl:grid-cols-[1fr_9rem_9rem_9.5rem_7rem]">
       <a href="/users/{person.id}" class="flex min-w-0 items-center gap-3 after:absolute after:inset-0">
         <Avatar name={person.name} color={person.watch ? 'primary' : 'gray'} />

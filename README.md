@@ -96,7 +96,14 @@ To message someone directly, open their page, switch a channel on, send them a t
 
 ## Privacy
 
-immissing talks to your Immich server and to the channels you add, and to nothing else. There are no statistics, no account, and no update check. A message goes through the service you picked for it, such as your mail provider or Discord.
+Everything stays with you. immissing talks to your Immich server and to the channels you add, and to nothing else unless you ask it to. No data is collected: there are no statistics and no account.
+
+Two things can reach out, both your choice:
+
+- **Checking for updates** asks GitHub for the latest version number. It happens when you click *Check now*, or once a day if you turn that on in Settings. It's off by default, and sends nothing about you, your server or the people on it. As with any website, GitHub sees the internet address the request comes from.
+- **Reporting a problem** opens GitHub in your browser. You post the report yourself, after reading it. It leaves out names, addresses and keys.
+
+A message goes through the service you picked for it, such as your mail provider or Discord.
 
 ## Help
 

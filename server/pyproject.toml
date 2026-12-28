@@ -1,6 +1,6 @@
 [project]
 name = "immissing"
-version = "0.9.0"
+version = "0.10.0"
 license = "AGPL-3.0-or-later"
 description = "Know when a phone stops backing up to Immich"
 requires-python = ">=3.12"
