@@ -15,11 +15,12 @@ How the clock works:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta, tzinfo
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import Any, Literal
 
 AdminWhen = Literal["all", "ignored", "never"]
-EventKind = Literal["alert", "reminder", "ignored", "all_clear", "quiet_phone", "problem", "recovered", "undelivered", "connected", "no_photos", "update"]
+Standing = Literal["ok", "missing", "no_phone", "waiting", "snoozed"]
+EventKind = Literal["alert", "reminder", "ignored", "all_clear", "quiet_phone", "problem", "recovered", "undelivered", "connected", "no_photos", "update", "summary"]
 
 # A phone silent for this long, then seen again, has "come back"
 PHONE_SILENT = timedelta(days=2)
@@ -81,18 +82,27 @@ class AdminRules:
     all_clear: bool = True
     quiet_phones: bool = False
     problems: bool = True
+    summary: bool = False  # one message a week, sent even when all is well
+    summary_day: int = 0  # 0 is Sunday, as in the panel
+    summary_time: time = time(9, 0)
 
     @classmethod
     def from_panel(cls, raw: dict[str, Any]) -> AdminRules:
         when = raw["when"]
         if when not in ("all", "ignored", "never"):
             raise ValueError(f"bad admin setting {when!r}")
+        day = int(raw.get("summaryDay", 0))
+        if not 0 <= day <= 6:
+            raise ValueError(f"bad day {day!r}")
         return cls(
             when=when,
             ignored_after=max(1, int(raw["ignoredAfter"])),
             all_clear=bool(raw["allClear"]),
             quiet_phones=bool(raw["quietPhones"]),
             problems=bool(raw["problems"]),
+            summary=bool(raw.get("summary", False)),
+            summary_day=day,
+            summary_time=clock_time(raw.get("summaryTime", "09:00")),
         )
 
 
@@ -190,6 +200,32 @@ def in_quiet_hours(rules: Rules, local: datetime) -> bool:
     if start < end:
         return start <= t < end
     return t >= start or t < end  # wraps past midnight
+
+
+def last_summary_time(admin: AdminRules, now: datetime, tz: tzinfo) -> datetime:
+    """The latest moment, up to now, that the weekly summary was set for."""
+    local = now.astimezone(tz)
+    days_ago = (local.isoweekday() % 7 - admin.summary_day) % 7
+
+    def on(date: date) -> datetime:
+        # In UTC, so a time the clocks skip in spring is a real moment (an hour later) and not "already past"
+        return datetime.combine(date, admin.summary_time, tz).astimezone(timezone.utc)
+
+    latest = local.date() - timedelta(days=days_ago)
+    return on(latest) if on(latest) <= now else on(latest - timedelta(days=7))
+
+
+def standing(person: PersonState, defaults: Rules, phone_signed_in: bool, now: datetime) -> Standing:
+    """How a watched person is doing, the same as their badge in the panel."""
+    if person.snoozed(now):
+        return "snoozed"
+    assert person.quiet_since is not None
+    rules = person.rules or defaults
+    if person.steps > 0 or now - (person.last_upload or person.quiet_since) >= rules.alert_after:
+        return "missing"
+    if person.last_upload is None:
+        return "waiting" if phone_signed_in else "no_phone"
+    return "ok"
 
 
 def _user_gets_step(rules: Rules, step: int) -> bool:
@@ -348,9 +384,11 @@ __all__ = [
     "decide_quiet_phone",
     "duration",
     "in_quiet_hours",
+    "last_summary_time",
     "note_phone_back",
     "observe",
     "pause",
     "pause_device",
+    "standing",
     "start_from_last_contact",
 ]

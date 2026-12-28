@@ -24,6 +24,7 @@ immissing is a small container that runs next to Immich and watches for that. Wh
 - **Tells you why.** No phone signed in, the app gone silent, or the app in contact but not uploading: each gets its own advice.
 - **Messages people gently:** an alert, a few reminders, a note when their phone is back, and an all clear when photos arrive. With quiet hours, snooze, and wording you can change.
 - **Never surprises anyone.** Everyone starts unwatched, and alerts come to you until you've checked that a channel reaches them.
+- **Sums up the week,** if you want: one message on who is backing up and who isn't, even when all is well.
 - **Sends by** email, ntfy, Gotify, Pushover, Telegram, Discord, Slack, Matrix, a webhook, or any [Apprise](https://github.com/caronc/apprise) address.
 - **Only reads from Immich.** Its key can't open photos or change anything.
 
@@ -91,7 +92,8 @@ To message someone directly, open their page, switch a channel on, send them a t
 - **Keep the panel off the open internet.** It holds a key that can list your Immich users.
 - **Forgot the password?** `docker exec -it immissing immissing reset-password`
 - **Keys and passwords are stored in `data`,** readable only by the container's user, and not encrypted. To keep the Immich key out of there, give it as a Docker secret with `IMMICH_API_KEY_FILE`.
-- **Phone tips:** messages link to Immich's own page about phone backup. [docs/phone-help.md](docs/phone-help.md) is a shorter one you can use or copy; set the address in Settings.
+- **To lock the Immich address,** set `IMMICH_URL` on the container. The panel then can't change it. Either way, the saved key is only ever sent to the saved address.
+- **Phone tips:** messages link to Immich's own page about phone backup. [docs/phone-help.md](docs/phone-help.md) is a shorter one you can use or copy; set the address under Messages.
 - **New Immich versions:** a weekly check compares the newest release with everything immissing reads.
 
 ## Privacy

@@ -20,18 +20,20 @@ from .messages import (
     DEFAULT_HELP_URL,
     EDITABLE,
     Message,
+    day,
     fill,
     person_values,
     problem_message,
     quiet_phone_message,
     recovered_message,
+    summary_message,
     test_message,
     undelivered_message,
     update_message,
     wording,
 )
 from .panel import PROBLEM_TEXT, address_for, channels_raw, is_verified
-from .rules import Event
+from .rules import Event, standing
 from .store import Store
 
 log = logging.getLogger("immissing.sender")
@@ -97,7 +99,7 @@ class Sender:
         return {"name": row["name"], "email": row["email"]} if row else {"name": "", "email": ""}
 
     def help_contact(self) -> dict[str, str]:
-        """Who messages tell people to ask: the admin's own choice in Settings, else Immich's admin account."""
+        """Who messages tell people to ask: the admin's own choice under Messages, else Immich's admin account."""
         own = self.store.get_meta("help_contact") or {}
         detected = self.immich_admin()
         name, email = str(own.get("name") or "").strip(), str(own.get("email") or "").strip()
@@ -211,7 +213,34 @@ class Sender:
             return undelivered_message(detail["what"], detail["person"], detail["channel"], detail["error"])
         if event.kind == "update":
             return update_message(event.detail, __version__, updates.page(event.detail))
+        if event.kind == "summary":
+            return self.summary(event.at, tz)
         raise ValueError(f"no wording for {event.kind}")
+
+    def summary(self, now: datetime, tz: tzinfo) -> Message:
+        """Everyone watched, with a line for each person who isn't backing up, longest silence first."""
+        fine = 0
+        rest: list[tuple[int, datetime, str]] = []
+        watched = [p for p in self.store.people() if p.watch]
+        for p in watched:
+            phone = any(d.kind == "phone" and not d.gone for d in self.store.devices(p.id))
+            how = standing(p, self.store.defaults, phone, now)
+            if how == "ok":
+                fine += 1
+                continue
+            since = p.last_upload or p.quiet_since or p.watching_since
+            if how == "missing":
+                days = max(0, (now - since).days)
+                text = f"no uploads for {days} day{'' if days == 1 else 's'}"
+            elif how == "snoozed" and p.snoozed_until:
+                text = f"snoozed until {day(p.snoozed_until, tz)}"
+            else:
+                text = "no phone signed in" if how == "no_phone" else "waiting for the first upload"
+            name = (self.store.person_info(p.id) or {}).get("name", "")
+            rest.append((("missing", "no_phone", "waiting", "snoozed").index(how), since, f"{name}: {text}"))
+        problem = self.store.get_meta("outage_problem")
+        return summary_message(fine, len(watched), [line for _, _, line in sorted(rest)],
+                               PROBLEM_TEXT.get(problem, problem) if problem else None)
 
     def _about(self, event: Event, info: dict[str, Any] | None) -> str:
         if event.kind == "problem":
@@ -220,6 +249,8 @@ class Sender:
             return "Immich is back"
         if event.kind == "update":
             return f"immissing {event.detail} is available"
+        if event.kind == "summary":
+            return "Weekly summary"
         about = info["name"] if info else "immissing"
         if event.kind == "quiet_phone":
             device = next((d for d in self.store.devices() if d.id == event.device_id), None)
@@ -275,6 +306,17 @@ class Sender:
                 await self.deliver(Delivery(event_id, kind, about, event.person_id, address, channel, address, message,
                                             {**payload, "to": "user"}), now)
 
+    def _retry_address(self, row: Any, channel: dict[str, Any]) -> str:
+        """Where a failed message may still go: settings can change while it waits. Empty means nowhere."""
+        if row["to_label"] == "you":
+            if row["kind"] == "summary" and not self.store.admin.summary:
+                return ""
+            return str(channel.get("adminAddress") or "").strip() if channel.get("adminOn") else ""
+        entry = self.store.reach(row["person_id"] or "").get(channel["id"], {})
+        email = (self.store.person_info(row["person_id"] or "") or {}).get("email", "")
+        now = address_for(entry, channel, email) if entry.get("on") else ""
+        return now if now == row["address"] else ""  # a new address of theirs has to be verified first
+
     async def retry(self, now: datetime) -> None:
         """Tries failed sends again on a growing wait; after the last try, tells the admin about people's."""
         due = self.store.db.execute(
@@ -284,15 +326,16 @@ class Sender:
         known = {c["id"]: c for c in channels_raw(self.store)}
         for r in due:
             channel = known.get(r["channel_id"] or "")
-            if channel is None or not channel.get("enabled") or r["subject"] is None:
+            address = self._retry_address(r, channel) if channel else ""
+            if channel is None or not channel.get("enabled") or r["subject"] is None or not address:
                 self.store.db.execute("UPDATE deliveries SET next_try = NULL WHERE id = ?", (r["id"],))
                 continue
             payload = json.loads(r["payload"]) if r["payload"] else None
-            error = await self.send(channel, r["address"] or "", Message(r["subject"], r["body"] or ""), payload)
+            error = await self.send(channel, address, Message(r["subject"], r["body"] or ""), payload)
             attempts = r["attempts"] + 1
             if not error:
-                self.store.db.execute("UPDATE deliveries SET status = 'sent', error = '', attempts = ?, next_try = NULL, at = ? WHERE id = ?",
-                                      (attempts, now.isoformat(), r["id"]))
+                self.store.db.execute("UPDATE deliveries SET status = 'sent', error = '', attempts = ?, next_try = NULL, at = ?, address = ? WHERE id = ?",
+                                      (attempts, now.isoformat(), address, r["id"]))
                 continue
             last = attempts > len(RETRY_AFTER)
             self.store.db.execute(

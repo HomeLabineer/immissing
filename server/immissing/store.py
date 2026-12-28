@@ -149,6 +149,9 @@ def admin_to_panel(admin: AdminRules) -> dict[str, Any]:
         "allClear": admin.all_clear,
         "quietPhones": admin.quiet_phones,
         "problems": admin.problems,
+        "summary": admin.summary,
+        "summaryDay": admin.summary_day,
+        "summaryTime": admin.summary_time.strftime("%H:%M"),
     }
 
 

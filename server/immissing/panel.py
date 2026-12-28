@@ -38,6 +38,7 @@ HISTORY_KIND = {
     "recovered": "recovered",
     "undelivered": "undelivered",
     "update": "update",
+    "summary": "summary",
     "connected": "connected",
     "no_photos": "noPhotos",
     "noPhotos": "noPhotos",
@@ -52,6 +53,7 @@ PROBLEM_TEXT = {
     "missing_permission": "The API key is missing a permission",
     "unsupported_version": "This Immich version isn't supported yet",
     "bad_response": "Immich sent something unexpected",
+    "redirected": "The Immich address redirects to another server",
 }
 
 

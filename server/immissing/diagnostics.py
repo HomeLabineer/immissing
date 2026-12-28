@@ -114,7 +114,7 @@ def _rules(rules: Rules) -> str:
 
     quiet = f"{r['quietFrom']}-{r['quietTo']}" if r["quietHours"] else "off"
     return (f"alert after {span(r['alertAfter'])}, repeat every {span(r['repeatEvery'])}, stop after {r['maxRepeats']}, "
-            f"no photos after {span(r['backAfter'])}, quiet hours {quiet}, all clear {'on' if r['allClear'] else 'off'}")
+            f"follow up after reconnecting {span(r['backAfter'])}, quiet hours {quiet}, all clear {'on' if r['allClear'] else 'off'}")
 
 
 def _version(name: str) -> str:
@@ -155,6 +155,7 @@ def report(store: Store, now: datetime, tz: tzinfo, immich_url: str, connected: 
         _rules(store.defaults),
         f"admin: {admin['when']} (ignored after {admin['ignoredAfter']}), all clear {'on' if admin['allClear'] else 'off'}, "
         f"quiet phones {'on' if admin['quietPhones'] else 'off'}, problems {'on' if admin['problems'] else 'off'}",
+        f"weekly summary: {'on' if admin['summary'] else 'off'}",
         f"own wording: {'yes' if store.get_meta('messages') else 'no'}, "
         f"channels with their own: {len(store.get_meta('channel_messages') or {})}",
     ])

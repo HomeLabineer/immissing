@@ -7,7 +7,7 @@
   import ChannelFields from '#lib/components/ChannelFields.svelte';
   import ConnectionForm from '#lib/components/ConnectionForm.svelte';
   import { demo, store } from '#lib/store.svelte.ts';
-  import type { Channel, ChannelType } from '#lib/types.ts';
+  import type { Channel, ChannelType, ServerStatus } from '#lib/types.ts';
   import { Alert, Avatar, Button, Card, CardBody, Field, Heading, Icon, Input, Label, Link, PasswordInput, Select, Switch, Text } from '@immich/ui';
   import { onMount } from 'svelte';
   import { mdiAlertCircleOutline, mdiCheckCircleOutline } from '@mdi/js';
@@ -26,6 +26,8 @@
   let url = $state('');
   let apiKey = $state('');
   let connected = $state(false);
+  let urlFromEnv = $state(false);
+  let keyFromSecret = $state(false);
   let channel = $state<Channel>(newChannel('email'));
   let tested = $state<{ ok: boolean; message: string } | null>(null);
   let testing = $state(false);
@@ -74,6 +76,11 @@
     if (step === 0) {
       await api.post('/api/setup', { code, username, password });
       password = '';
+      // Parts of the connection can come from the container's settings
+      const { status, immichUrl } = await api.get<{ status: ServerStatus; immichUrl: string }>('/api/state');
+      urlFromEnv = status.urlFromEnv;
+      keyFromSecret = status.keyFromSecret;
+      url ||= immichUrl;
     } else if (step === 1) {
       store.apply(await api.put('/api/immich', { url, apiKey }));
       apiKey = '';
@@ -131,7 +138,7 @@
           <Field label="Username"><Input bind:value={username} autocomplete="username" /></Field>
           <Field label="Password" description="At least 8 characters."><PasswordInput bind:value={password} autocomplete="new-password" /></Field>
         {:else if step === 1}
-          <ConnectionForm bind:url bind:apiKey bind:checked={connected} onCheck={checkConnection} />
+          <ConnectionForm bind:url bind:apiKey bind:checked={connected} {urlFromEnv} {keyFromSecret} onCheck={checkConnection} />
         {:else if step === 2}
           <div role="group" aria-label="Service">
             <Label label="Service" size="small" class="mb-1" />

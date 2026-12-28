@@ -3,7 +3,7 @@
   import PageHeader from '#lib/components/PageHeader.svelte';
   import Panel from '#lib/components/Panel.svelte';
   import { channelDefs } from '#lib/channels.ts';
-  import { defaultMessages, fill, kinds, placeholders, unknownPlaceholders } from '#lib/messages.ts';
+  import { defaultHelpUrl, defaultMessages, fill, kinds, placeholders, unknownPlaceholders } from '#lib/messages.ts';
   import { api } from '#lib/api.ts';
   import { demo, store } from '#lib/store.svelte.ts';
   import type { Audience, MessageKind } from '#lib/types.ts';
@@ -28,7 +28,7 @@
   const unknown = $derived(unknownPlaceholders(draft.subject, draft.body));
 
   const person = $derived(store.users.find(({ id }) => id === personId) ?? store.users[0]);
-  const values = $derived(store.values(person, shownAudience));
+  const values = $derived(person ? store.values(person, shownAudience) : {});
 
   const setOwn = async (on: boolean) => {
     if (on) {
@@ -117,7 +117,7 @@
     ]}
     bind:value={() => shownAudience, (value) => (audience = value)}
   />
-  <ButtonGroup size="small" aria-label="Which message" items={kinds.map(({ key, label }) => ({ value: key, label }))} bind:value={kind} />
+  <ButtonGroup size="small" aria-label="Which message" class="max-w-full flex-wrap" items={kinds.map(({ key, label }) => ({ value: key, label }))} bind:value={kind} />
 </div>
 
 {#if channel}
@@ -168,11 +168,27 @@
         size="small"
         shape="round"
         variant="outline"
-        disabled={unknown.length > 0 || !draft.body.trim() || store.adminChannels.length === 0 || testing}
+        disabled={!person || unknown.length > 0 || !draft.body.trim() || store.adminChannels.length === 0 || testing}
         loading={testing}
         title={store.adminChannels.length === 0 ? 'No channel reaches you yet' : undefined}
         onclick={sendTest}>Send test to me</Button
       >
     {/snippet}
+  </Panel>
+</div>
+
+<div class="mt-6">
+  <Panel title="Details used in messages" description="The same for every message and channel.">
+    <div class="flex flex-col gap-2">
+      <Text fontWeight="medium">Who people ask for help</Text>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <Field label="Name"><Input bind:value={store.helpContact.name} placeholder={store.immichAdmin.name || 'Your name'} /></Field>
+        <Field label="Email"><Input type="email" bind:value={store.helpContact.email} placeholder={store.immichAdmin.email || 'you@example.com'} /></Field>
+      </div>
+      <Text size="small" color="muted">Messages say: Ask {store.contact.text}. Leave both empty to use your Immich admin account.</Text>
+    </div>
+    <Field label="Phone tips page" description={"Where {help_url} points. Leave it empty to use Immich's own page about phone backup."}>
+      <Input type="url" bind:value={store.helpUrl} placeholder={store.server?.defaultHelpUrl ?? defaultHelpUrl} />
+    </Field>
   </Panel>
 </div>

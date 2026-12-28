@@ -31,6 +31,7 @@ class Problem(str, Enum):
     MISSING_PERMISSION = "missing_permission"
     UNSUPPORTED_VERSION = "unsupported_version"
     BAD_RESPONSE = "bad_response"
+    REDIRECTED = "redirected"
 
 
 def permission_for(path: str) -> str:
@@ -160,7 +161,19 @@ class ImmichClient:
             timeout=TIMEOUT,
             transport=transport,
             follow_redirects=True,
+            event_hooks={"request": [self._stay_home]},
         )
+        self._home = httpx.URL(api_base(url))
+
+    async def _stay_home(self, request: httpx.Request) -> None:
+        """Runs before every request, redirects included: the key never goes to another server.
+        Another port counts as another server. The one move allowed is from http to https on
+        the same name, both on their usual ports."""
+        url, home = request.url, self._home
+        same = (url.scheme, url.host, url.port) == (home.scheme, home.host, home.port)
+        upgrade = (home.scheme, url.scheme) == ("http", "https") and url.host == home.host and url.port is None and home.port is None
+        if not same and not upgrade:
+            raise ImmichError(Problem.REDIRECTED, f"{url.scheme}://{url.netloc.decode()}")
 
     async def __aenter__(self) -> ImmichClient:
         return self

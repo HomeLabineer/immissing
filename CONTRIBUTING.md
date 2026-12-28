@@ -61,7 +61,7 @@ If you'd like to send code, open an issue first, so we can agree on it before yo
 
 The version is written once, in `server/pyproject.toml`; the panel reads it from there.
 
-1. Bump the version there, run `python3 scripts/badges.py`, and add a section to [CHANGELOG.md](CHANGELOG.md).
+1. Bump the version there, run `python3 scripts/badges.py`, and add a section to [CHANGELOG.md](CHANGELOG.md), grouped as Added, Changed, Fixed, Removed and Security.
 2. Merge, then tag the commit `v<version>` and push the tag. The build checks that the tag matches, and publishes the image as `<version>` and `latest`.
 
 For new screenshots, run `node scripts/screenshots.mjs` with the panel (`npm run dev`) running.

@@ -9,6 +9,10 @@ export const inWords = ({ amount, unit }: Duration) => `${amount} ${amount === 1
 
 export const daysBetween = (from: Date, to: Date) => Math.floor((to.getTime() - from.getTime()) / 86_400_000);
 
+/** A date as messages write it: in English, and in the server's time zone rather than the browser's */
+export const messageDate = (date: Date, timeZone: string) =>
+  date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone });
+
 export const shortDate = (date: Date) =>
   date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
