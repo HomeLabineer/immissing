@@ -306,6 +306,17 @@ class Sender:
                 await self.deliver(Delivery(event_id, kind, about, event.person_id, address, channel, address, message,
                                             {**payload, "to": "user"}), now)
 
+    def _retry_address(self, row: Any, channel: dict[str, Any]) -> str:
+        """Where a failed message may still go: settings can change while it waits. Empty means nowhere."""
+        if row["to_label"] == "you":
+            if row["kind"] == "summary" and not self.store.admin.summary:
+                return ""
+            return str(channel.get("adminAddress") or "").strip() if channel.get("adminOn") else ""
+        entry = self.store.reach(row["person_id"] or "").get(channel["id"], {})
+        email = (self.store.person_info(row["person_id"] or "") or {}).get("email", "")
+        now = address_for(entry, channel, email) if entry.get("on") else ""
+        return now if now == row["address"] else ""  # a new address of theirs has to be verified first
+
     async def retry(self, now: datetime) -> None:
         """Tries failed sends again on a growing wait; after the last try, tells the admin about people's."""
         due = self.store.db.execute(
@@ -315,15 +326,16 @@ class Sender:
         known = {c["id"]: c for c in channels_raw(self.store)}
         for r in due:
             channel = known.get(r["channel_id"] or "")
-            if channel is None or not channel.get("enabled") or r["subject"] is None:
+            address = self._retry_address(r, channel) if channel else ""
+            if channel is None or not channel.get("enabled") or r["subject"] is None or not address:
                 self.store.db.execute("UPDATE deliveries SET next_try = NULL WHERE id = ?", (r["id"],))
                 continue
             payload = json.loads(r["payload"]) if r["payload"] else None
-            error = await self.send(channel, r["address"] or "", Message(r["subject"], r["body"] or ""), payload)
+            error = await self.send(channel, address, Message(r["subject"], r["body"] or ""), payload)
             attempts = r["attempts"] + 1
             if not error:
-                self.store.db.execute("UPDATE deliveries SET status = 'sent', error = '', attempts = ?, next_try = NULL, at = ? WHERE id = ?",
-                                      (attempts, now.isoformat(), r["id"]))
+                self.store.db.execute("UPDATE deliveries SET status = 'sent', error = '', attempts = ?, next_try = NULL, at = ?, address = ? WHERE id = ?",
+                                      (attempts, now.isoformat(), address, r["id"]))
                 continue
             last = attempts > len(RETRY_AFTER)
             self.store.db.execute(

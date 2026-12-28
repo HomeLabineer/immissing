@@ -78,7 +78,7 @@ def test_immich_url_locks_the_address(client: TestClient, immich: Recorder, monk
         r = client.put("/api/immich", json={"url": OTHER, "apiKey": key}, headers=H)
         assert r.status_code == 200 and r.json()["immichUrl"] == HOME and r.json()["status"]["urlFromEnv"] is True
     assert {host for host, _ in immich.seen} == {"photos.example.com"}
-    assert saved(client, "immich_url") == "None"
+    assert saved(client, "immich_url") == HOME
 
 
 def test_key_from_a_secret_file(client: TestClient, immich: Recorder, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -106,6 +106,10 @@ def test_nothing_saved_yet(client: TestClient) -> None:
     ("https://photos.example.com", "https://elsewhere.example.net", False),
     ("https://photos.example.com", "https://photos.example.com.evil.example.net", False),
     ("https://photos.example.com", "http://photos.example.com", False),
+    ("https://photos.example.com", "https://photos.example.com:8443", False),
+    ("http://photos.example.com:2283", "http://photos.example.com:9999", False),
+    ("http://photos.example.com:2283", "https://photos.example.com", False),
+    ("http://photos.example.com:2283", "http://photos.example.com:2283/immich", True),
 ])
 async def test_the_key_never_follows_a_redirect_to_another_server(start: str, target: str, followed: bool) -> None:
     sent: list[str] = []
@@ -133,3 +137,23 @@ def test_a_redirect_is_explained(tmp_path: Path) -> None:
         assert r["ok"] is False and "redirects to https://elsewhere.example.net." in r["message"]
         state = c.put("/api/immich", json={"url": HOME, "apiKey": KEY}, headers=H).json()
         assert state["status"]["problem"] == "The Immich address redirects to another server"
+
+
+@pytest.mark.parametrize("old_address", [None, OTHER])
+def test_removing_immich_url_keeps_the_key_with_its_address(client: TestClient, immich: Recorder, monkeypatch: pytest.MonkeyPatch,
+                                                            old_address: str | None) -> None:
+    signed_up(client)
+    client.app.state.immissing.store.set_meta("immich_url", old_address)  # type: ignore[attr-defined]
+    monkeypatch.setenv("IMMICH_URL", HOME)
+    client.put("/api/immich", json={"url": HOME, "apiKey": KEY}, headers=H)
+    monkeypatch.delenv("IMMICH_URL")
+    client.post("/api/refresh", headers=H)
+    assert client.post("/api/immich/check", json={"url": OTHER, "apiKey": ""}, headers=H).status_code == 400
+    assert {host for host, _ in immich.seen} == {"photos.example.com"}
+
+
+def test_a_saved_key_without_an_address_goes_nowhere(client: TestClient, immich: Recorder) -> None:
+    signed_up(client)
+    client.app.state.immissing.store.set_meta("immich_key", KEY)  # type: ignore[attr-defined]
+    assert client.post("/api/immich/check", json={"url": HOME, "apiKey": ""}, headers=H).status_code == 400
+    assert immich.seen == set()

@@ -15,7 +15,7 @@ How the clock works:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta, timezone, tzinfo
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import Any, Literal
 
 AdminWhen = Literal["all", "ignored", "never"]
@@ -206,10 +206,13 @@ def last_summary_time(admin: AdminRules, now: datetime, tz: tzinfo) -> datetime:
     """The latest moment, up to now, that the weekly summary was set for."""
     local = now.astimezone(tz)
     days_ago = (local.isoweekday() % 7 - admin.summary_day) % 7
-    at = datetime.combine(local.date() - timedelta(days=days_ago), admin.summary_time, tz)
-    if at > local:
-        at = datetime.combine(at.date() - timedelta(days=7), admin.summary_time, tz)
-    return at.astimezone(timezone.utc)
+
+    def on(date: date) -> datetime:
+        # In UTC, so a time the clocks skip in spring is a real moment (an hour later) and not "already past"
+        return datetime.combine(date, admin.summary_time, tz).astimezone(timezone.utc)
+
+    latest = local.date() - timedelta(days=days_ago)
+    return on(latest) if on(latest) <= now else on(latest - timedelta(days=7))
 
 
 def standing(person: PersonState, defaults: Rules, phone_signed_in: bool, now: datetime) -> Standing:

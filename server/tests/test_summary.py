@@ -8,9 +8,13 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
+from fastapi.testclient import TestClient
 
-from immissing.app import AppState, Config
+from immissing.app import AppState, Config, create_app
+from immissing.mail import SendError
 from immissing.rules import AdminRules, DeviceState, PersonState, last_summary_time
+
+from .test_app import H, signed_up
 
 SATURDAY = datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc)
 SUNDAY_9 = datetime(2026, 12, 27, 9, 0, tzinfo=timezone.utc)
@@ -150,3 +154,50 @@ def test_settings_saved_before_it_existed(state: AppState) -> None:
     for bad in ({"summaryDay": 7}, {"summaryTime": "25:00"}, {"summaryTime": ""}):
         with pytest.raises(ValueError):
             AdminRules.from_panel({**old, **bad})
+
+
+@pytest.mark.parametrize("at", [time(1, 30), time(2, 0), time(2, 30), time(2, 45), time(3, 0)])
+@pytest.mark.parametrize("night", [datetime(2026, 3, 8, tzinfo=timezone.utc), datetime(2026, 11, 1, tzinfo=timezone.utc)])
+def test_once_on_the_nights_the_clocks_change(state: AppState, mails: list[Any], night: datetime, at: time) -> None:
+    state.store.set_meta("timezone", "America/New_York")
+    state.save_admin(AdminRules(summary=True, summary_time=at), night)
+    for quarter in range(4 * 48):
+        run(state, night + timedelta(minutes=15 * quarter))
+    assert len(mails) == 1
+
+
+def test_a_new_time_zone_doesnt_send_a_second_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TZ", "UTC")
+    with TestClient(create_app(Config(data_dir=tmp_path / "web", check_every=3600))) as c:
+        signed_up(c)
+        store = c.app.state.immissing.store  # type: ignore[attr-defined]
+        store.set_time("summary_after", SUNDAY_9)
+        c.put("/api/settings", json={"timeZone": "UTC"}, headers=H)
+        assert store.get_time("summary_after") == SUNDAY_9
+        c.put("/api/settings", json={"timeZone": "America/Chicago"}, headers=H)
+        assert store.get_time("summary_after") > SUNDAY_9
+
+
+@pytest.mark.parametrize(("change", "sent_to"), [
+    ({}, ["old@example.com"]), ({"adminAddress": "new@example.com"}, ["new@example.com"]), ({"adminOn": False}, []), ("off", []),
+])
+def test_a_retry_follows_the_settings(state: AppState, change: Any, sent_to: list[str]) -> None:
+    tries: list[str] = []
+
+    def send(config: dict[str, Any], to: str, subject: str, body: str) -> None:
+        tries.append(to)
+        if len(tries) == 1:
+            raise SendError("busy")
+
+    state.sender.send_email = send
+    channel = {**state.store.get_meta("channels")[0], "adminAddress": "old@example.com"}
+    state.store.set_meta("channels", [channel])
+    turn_on(state)
+    run(state, SUNDAY_9)
+    if change == "off":
+        state.save_admin(AdminRules(), SUNDAY_9)
+    else:
+        state.store.set_meta("channels", [{**channel, **change}])
+    for minutes in (20, 40):
+        run(state, SUNDAY_9 + timedelta(minutes=minutes))
+    assert tries[1:] == sent_to

@@ -166,10 +166,13 @@ class ImmichClient:
         self._home = httpx.URL(api_base(url))
 
     async def _stay_home(self, request: httpx.Request) -> None:
-        """Runs before every request, redirects included: the key never goes to another server,
-        nor over plain http when the address is https."""
+        """Runs before every request, redirects included: the key never goes to another server.
+        Another port counts as another server. The one move allowed is from http to https on
+        the same name, both on their usual ports."""
         url, home = request.url, self._home
-        if url.host != home.host or (home.scheme == "https" and url.scheme != "https"):
+        same = (url.scheme, url.host, url.port) == (home.scheme, home.host, home.port)
+        upgrade = (home.scheme, url.scheme) == ("http", "https") and url.host == home.host and url.port is None and home.port is None
+        if not same and not upgrade:
             raise ImmichError(Problem.REDIRECTED, f"{url.scheme}://{url.netloc.decode()}")
 
     async def __aenter__(self) -> ImmichClient:

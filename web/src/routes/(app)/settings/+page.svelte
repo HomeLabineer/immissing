@@ -104,7 +104,7 @@
     {/snippet}
   </Panel>
 
-  <Panel title="Time zone" description="Used for quiet hours and the dates in messages.">
+  <Panel title="Time zone" description="Used for quiet hours, the weekly summary and the dates in messages.">
     <div class="max-w-80" role="group" aria-label="Time zone">
       <Select options={timeZones} bind:value={store.timeZone} />
     </div>

@@ -100,11 +100,13 @@ class AppState:
             raise ValueError("The Immich address starts with http:// or https://")
         if key and not self.key_from_secret:
             return url, key
-        if saved and api_base(url) != api_base(saved):
-            raise ValueError("The API key comes from a Docker secret, so change the address with IMMICH_URL." if self.key_from_secret
-                             else "To use another address, paste the API key again. The saved one only goes to the saved address.")
         if not self.immich_key:
             raise ValueError("Enter the Immich address and an API key.")
+        if self.key_from_secret:
+            if saved and api_base(url) != api_base(saved):
+                raise ValueError("The API key comes from a Docker secret, so change the address with IMMICH_URL.")
+        elif not saved or api_base(url) != api_base(saved):
+            raise ValueError("To use another address, paste the API key again. The saved one only goes to the saved address.")
         return url, self.immich_key
 
     @property
@@ -426,8 +428,8 @@ def create_app(config: Config | None = None) -> FastAPI:
     async def immich_save(request: Request) -> dict[str, Any]:
         data = await body(request)
         url, key = connection(data)
-        if not app_state.url_from_env:
-            app_state.store.set_meta("immich_url", url)
+        # Also when IMMICH_URL locks it: if that is removed later, the key still belongs to this address
+        app_state.store.set_meta("immich_url", url)
         if not app_state.key_from_secret:
             app_state.store.set_meta("immich_key", key)
         await app_state.check_now()
@@ -507,6 +509,8 @@ def create_app(config: Config | None = None) -> FastAPI:
             tz = str(data["timeZone"])
             if tz not in available_timezones():
                 raise HTTPException(400, "Unknown time zone")
+            if tz != app_state.tz_name:
+                app_state.store.set_time("summary_after", datetime.now(timezone.utc))  # no second summary for the same day
             app_state.store.set_meta("timezone", tz)
         if "helpContact" in data:
             contact = data["helpContact"] or {}

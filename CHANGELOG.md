@@ -5,7 +5,7 @@ Every version lists what was **added**, **changed**, **fixed** or **removed**, a
 Version numbers: `0.x` while immissing is in beta. The middle number goes up for a release with
 new features, the last one for fixes only.
 
-## Unreleased
+## 0.11.0 (2026-12-28)
 
 ### Added
 
@@ -21,11 +21,14 @@ new features, the last one for fixes only.
 
 - The time zone looked empty in Settings when it was `Etc/UTC`, as in the example compose file
 - On a phone, the last message types under Messages were cut off
+- Messages showed an error page until Immich was connected
+- A message that failed is no longer retried to an address or channel you've since changed or switched off
+- Message previews show dates in the server's time zone, as the messages do
 
 ### Security
 
 - `IMMICH_URL` locks the Immich address: Settings shows it, and the panel can't change it or test another one
-- The saved API key is only ever sent to the saved address. To use another address, paste the key again. If the address redirects to another server, immissing stops and says so. Enter the final address instead
+- The saved API key is only ever sent to the saved address. To use another address, paste the key again. If the address redirects to another server, immissing stops and says so. Enter the final address instead. With a key from a Docker secret, change the address with `IMMICH_URL`
 
 ## 0.10.0 (2026-12-28)
 

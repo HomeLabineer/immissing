@@ -1,7 +1,7 @@
 import { toastManager } from '@immich/ui';
 import { api } from './api.ts';
 import { channelDefs } from './channels.ts';
-import { daysBetween, inWords, shortDate, toHours } from './format.ts';
+import { daysBetween, inWords, messageDate, shortDate, toHours } from './format.ts';
 import { defaultHelpUrl, defaultMessages, fill, withDefaults } from './messages.ts';
 import type { AdminRules, Audience, Channel, Device, DeviceStatusKey, HistoryEntry, Message, MessageKind, MessageSet, Rules, ServerStatus, StatusKey, User } from './types.ts';
 
@@ -474,7 +474,7 @@ class Store {
       .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || this.since(a.person).getTime() - this.since(b.person).getTime());
     const text = ({ person, status }: { person: User; status: StatusKey }) => {
       if (status === 'snoozed') {
-        return `snoozed until ${shortDate(person.snoozedUntil!)}`;
+        return `snoozed until ${messageDate(person.snoozedUntil!, this.timeZone)}`;
       }
       if (status !== 'overdue') {
         return status === 'noPhone' ? 'no phone signed in' : 'waiting for the first upload';
@@ -518,12 +518,12 @@ class Store {
     const user = audience === 'user';
     const early = person.quietSince && person.quietSince < person.watchedSince ? person.quietSince : null;
     const byPhone = this.devices.some((d) => d.userId === person.id && d.kind === 'phone' && d.lastSeen.getTime() === early?.getTime());
-    let since = `we started watching on ${shortDate(person.watchedSince)}`;
+    let since = `we started watching on ${messageDate(person.watchedSince, this.timeZone)}`;
     if (person.lastUpload) {
-      since = shortDate(person.lastUpload);
+      since = messageDate(person.lastUpload, this.timeZone);
     } else if (early) {
       const how = byPhone ? (user ? 'your phone last reached Immich' : 'their phone last reached Immich') : user ? 'you last used Immich' : 'they last used Immich';
-      since = `${shortDate(early)}, when ${how}`;
+      since = `${messageDate(early, this.timeZone)}, when ${how}`;
     }
     const helper = this.contact;
     const address = this.immichUrl ? `enter the server address ${this.immichUrl}, and ` : '';
@@ -541,7 +541,7 @@ class Store {
       admin_email: helper.email,
       admin_contact: helper.text,
       days: String(daysBetween(this.since(person), this.now)),
-      app_last_seen: lastSeen ? shortDate(lastSeen) : 'never',
+      app_last_seen: lastSeen ? messageDate(lastSeen, this.timeZone) : 'never',
       immich_url: this.immichUrl,
       repeat_number: String(Math.max(1, person.remindersSent)),
       help_url: this.helpUrl || defaultHelpUrl,

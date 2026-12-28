@@ -28,7 +28,7 @@
   const unknown = $derived(unknownPlaceholders(draft.subject, draft.body));
 
   const person = $derived(store.users.find(({ id }) => id === personId) ?? store.users[0]);
-  const values = $derived(store.values(person, shownAudience));
+  const values = $derived(person ? store.values(person, shownAudience) : {});
 
   const setOwn = async (on: boolean) => {
     if (on) {
@@ -168,7 +168,7 @@
         size="small"
         shape="round"
         variant="outline"
-        disabled={unknown.length > 0 || !draft.body.trim() || store.adminChannels.length === 0 || testing}
+        disabled={!person || unknown.length > 0 || !draft.body.trim() || store.adminChannels.length === 0 || testing}
         loading={testing}
         title={store.adminChannels.length === 0 ? 'No channel reaches you yet' : undefined}
         onclick={sendTest}>Send test to me</Button
