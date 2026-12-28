@@ -9,7 +9,7 @@ import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from . import __version__
 from .auth import MIN_PASSWORD, Auth, PasswordTooShort
-from . import mail
+from . import mail, updates
 from .diagnostics import RecentLog, report
 from .immich import ImmichClient, ImmichError
 from .panel import (
@@ -34,7 +34,7 @@ from .panel import (
     person_out,
     update_person,
 )
-from .rules import AdminRules, Rules
+from .rules import AdminRules, Event, Rules, in_quiet_hours
 from .messages import DEFAULT_HELP_URL, PLACEHOLDERS
 from .sender import Result, Sender, SendFn
 from .store import Store, admin_to_panel, rules_to_panel
@@ -42,6 +42,7 @@ from .watcher import CHECK_EVERY_SECONDS, check
 
 log = logging.getLogger("immissing")
 COOKIE = "immissing_session"
+UPDATE_EVERY = timedelta(days=1)
 
 
 @dataclass
@@ -52,6 +53,8 @@ class Config:
     # Tests pass a fake Immich and a fake mail server here
     transport: Callable[[], httpx.AsyncBaseTransport | None] = lambda: None
     send_email: SendFn = mail.send
+    # Tests answer for GitHub here
+    update_transport: Callable[[], httpx.AsyncBaseTransport | None] = lambda: None
 
     @classmethod
     def from_env(cls) -> Config:
@@ -127,8 +130,47 @@ class AppState:
                     await check(self.store, client, datetime.now(timezone.utc), self.tz)
             await self.sender.process(datetime.now(timezone.utc), self.tz, self.immich_url)
 
+    # updates -------------------------------------------------------------------
+
+    @property
+    def update_check(self) -> bool:
+        """The daily check. Off until the admin turns it on."""
+        return self.store.get_meta("update_check") is True
+
+    def update(self) -> dict[str, Any] | None:
+        """The last answer, compared with the version running now, so it clears itself after updating."""
+        latest = self.store.get_meta("update_latest")
+        return {"latest": latest, "newer": updates.newer(latest, __version__)} if latest else None
+
+    async def ask_for_update(self) -> None:
+        self.store.set_meta("update_latest", await updates.latest(self.config.update_transport()))
+
+    async def daily_update_check(self, now: datetime) -> None:
+        """Once a day if turned on: ask GitHub, and queue one message to the admin per new version."""
+        if not self.update_check or in_quiet_hours(self.store.defaults, now.astimezone(self.tz)):
+            return
+        asked = self.store.get_time("update_asked")
+        if asked is None or now - asked >= UPDATE_EVERY:
+            self.store.set_time("update_asked", now)  # before asking, so a failure waits a day too
+            try:
+                await self.ask_for_update()
+            except updates.UpdateError as e:
+                log.warning("Update check failed: %s", e)
+        found = self.update()
+        # Turned off while GitHub was answering, or no channel reaches the admin yet: say nothing
+        if not self.update_check or not found or not found["newer"] or not self.sender.admin_targets():
+            return
+        if self.store.get_meta("update_told") != found["latest"]:
+            with self.store.transaction():
+                self.store.set_meta("update_told", found["latest"])
+                self.store.add_event(Event("update", now, to_admin=True, detail=found["latest"]))
+
     async def loop(self) -> None:
         while True:
+            try:
+                await self.daily_update_check(datetime.now(timezone.utc))
+            except Exception:  # never let this stop the watching
+                log.exception("Update check crashed")
             try:
                 await self.check_now()
             except Exception:  # keep watching even if one check goes wrong
@@ -156,6 +198,8 @@ class AppState:
             "helpContact": self.store.get_meta("help_contact") or {"name": "", "email": ""},
             "immichAdmin": self.sender.immich_admin(),
             "defaultHelpUrl": DEFAULT_HELP_URL,
+            "updateCheck": self.update_check,
+            "update": self.update(),
         }
 
     def diagnostics(self, with_log: bool = True) -> str:
@@ -428,7 +472,21 @@ def create_app(config: Config | None = None) -> FastAPI:
             if url and not url.startswith(("http://", "https://")):
                 raise HTTPException(400, "The help page address starts with http:// or https://")
             app_state.store.set_meta("help_url", url or None)
+        if "updateCheck" in data:
+            if not isinstance(data["updateCheck"], bool):
+                raise HTTPException(400, "Expected on or off")
+            app_state.store.set_meta("update_check", data["updateCheck"])
+            if data["updateCheck"]:
+                app_state.wake.set()  # the first check runs now, not in 15 minutes
         return {"ok": True}
+
+    @app.post("/api/updates/check", dependencies=auth)
+    async def update_check_now() -> dict[str, Any] | None:
+        try:
+            await app_state.ask_for_update()
+        except updates.UpdateError as e:
+            raise HTTPException(502, str(e)) from e
+        return app_state.update()
 
     @app.post("/api/messages/test", dependencies=auth)
     async def wording_test(request: Request) -> dict[str, Any]:

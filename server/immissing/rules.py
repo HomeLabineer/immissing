@@ -19,7 +19,7 @@ from datetime import datetime, time, timedelta, tzinfo
 from typing import Any, Literal
 
 AdminWhen = Literal["all", "ignored", "never"]
-EventKind = Literal["alert", "reminder", "ignored", "all_clear", "quiet_phone", "problem", "recovered", "undelivered", "connected", "no_photos"]
+EventKind = Literal["alert", "reminder", "ignored", "all_clear", "quiet_phone", "problem", "recovered", "undelivered", "connected", "no_photos", "update"]
 
 # A phone silent for this long, then seen again, has "come back"
 PHONE_SILENT = timedelta(days=2)

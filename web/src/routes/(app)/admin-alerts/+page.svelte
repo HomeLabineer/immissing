@@ -83,7 +83,7 @@
       <Text>There are no channels yet. <Link href="/channels">Add one</Link></Text>
     {/if}
     {#each store.channels as channel (channel.id)}
-      {@const def = channelDefs[channel.type].admin}
+      {const def = $derived(channelDefs[channel.type].admin)}
       {#if def}
         <div class="flex flex-col gap-3">
           <Field label={channel.name} description={channel.enabled ? undefined : 'This channel is switched off for everyone.'}>

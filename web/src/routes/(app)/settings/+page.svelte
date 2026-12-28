@@ -4,6 +4,7 @@
   import DiagnosticsModal from '#lib/components/DiagnosticsModal.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import Panel from '#lib/components/Panel.svelte';
+  import UpdatesPanel from '#lib/components/UpdatesPanel.svelte';
   import { api } from '#lib/api.ts';
   import { demo, store } from '#lib/store.svelte.ts';
   import { Button, Field, Icon, Input, Link, modalManager, PasswordInput, Select, Text, toastManager } from '@immich/ui';
@@ -133,6 +134,8 @@
       <Button size="small" shape="round" disabled={!current || next.length < 8 || next !== repeat} onclick={savePassword}>Change password</Button>
     {/snippet}
   </Panel>
+
+  <UpdatesPanel />
 
   <section id="about">
     <Panel title="About">

@@ -12,6 +12,7 @@ export const links = {
 export const demoReport = `immissing ${version}, Immich 4.0.1
 Python 3.13.9, Linux x86_64, SQLite 3.46.1, fastapi 0.168.4, httpx 0.29.0, apprise 2.4.0, uvicorn 0.58.0
 Local time UTC+01:00, database version 3
+Daily update check off, newest version seen none
 
 IMMICH
   set up: yes, address uses http

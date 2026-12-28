@@ -51,9 +51,9 @@
 
 <ul class="divide-y rounded-2xl border">
   {#each devices as device (device.id)}
-    {@const status = store.deviceStatus(device)}
-    {@const look = looks[status]}
-    {@const person = store.users.find(({ id }) => id === device.userId)}
+    {const status = $derived(store.deviceStatus(device))}
+    {const look = $derived(looks[status])}
+    {const person = $derived(store.users.find(({ id }) => id === device.userId))}
     <li class="flex items-center gap-3 p-4">
       <Icon icon={device.kind === 'phone' ? mdiCellphone : mdiWeb} size="1.5rem" class="shrink-0 {status === 'gone' ? 'text-gray-500' : 'text-primary'}" aria-hidden />
       <div class="grid min-w-0 grow gap-x-4 gap-y-1 md:grid-cols-[1fr_9rem_6.5rem] md:items-center">

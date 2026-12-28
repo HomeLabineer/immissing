@@ -118,7 +118,7 @@ export type Audience = 'user' | 'admin';
 export type Message = { subject: string; body: string };
 export type MessageSet = Record<Audience, Record<MessageKind, Message>>;
 
-export type HistoryKind = MessageKind | 'test' | 'ignored' | 'quietPhone' | 'problem' | 'recovered' | 'undelivered';
+export type HistoryKind = MessageKind | 'test' | 'ignored' | 'quietPhone' | 'problem' | 'recovered' | 'undelivered' | 'update';
 export type HistoryStatus = 'sent' | 'failed' | 'held' | 'skipped' | 'queued';
 
 export type HistoryEntry = {
@@ -141,6 +141,9 @@ export type HistoryEntry = {
   message?: Message | null;
 };
 
+/** What GitHub said about the latest release */
+export type UpdateCheck = { latest: string; newer: boolean };
+
 /** How the server is doing. Only in live mode. */
 export type ServerStatus = {
   version: string;
@@ -157,6 +160,9 @@ export type ServerStatus = {
   /** Who messages tell people to ask; empty means Immich's admin account */
   helpContact: { name: string; email: string };
   immichAdmin: { name: string; email: string };
+  updateCheck: boolean;
+  /** The last answer, null before the first check */
+  update: UpdateCheck | null;
 };
 
 export type StatusKey = 'off' | 'snoozed' | 'overdue' | 'noPhone' | 'waiting' | 'quiet' | 'ok';
