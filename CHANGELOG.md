@@ -25,7 +25,7 @@ new features, the last one for fixes only.
 ### Security
 
 - `IMMICH_URL` locks the Immich address: Settings shows it, and the panel can't change it or test another one
-- The saved API key is only ever sent to the saved address. To use another address, paste the key again
+- The saved API key is only ever sent to the saved address. To use another address, paste the key again. If the address redirects to another server, immissing stops and says so. Enter the final address instead
 
 ## 0.10.0 (2026-12-28)
 

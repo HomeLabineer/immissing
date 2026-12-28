@@ -416,6 +416,8 @@ def create_app(config: Config | None = None) -> FastAPI:
                 text = PROBLEM_TEXT.get(e.problem.value, e.problem.value)
                 if e.detail and e.problem.value in ("missing_permission", "unsupported_version"):
                     text = f"{text}: {e.detail.removeprefix('/')}"
+                if e.problem.value == "redirected":
+                    text = f"This address redirects to {e.detail}. The key wasn't sent there. If that's your Immich, enter it as the address."
                 return {"ok": False, "message": text}
         people = len(snapshot.people)
         return {"ok": True, "message": f"Immich {snapshot.version}, {people} {'person' if people == 1 else 'people'}"}

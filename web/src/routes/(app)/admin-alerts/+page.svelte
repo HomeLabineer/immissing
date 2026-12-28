@@ -89,8 +89,8 @@
     </Field>
     {#if store.admin.summary}
       <div class="flex items-end gap-3">
-        <div class="w-44" role="group" aria-label="Day">
-          <Label label="Day" size="small" class="mb-1" />
+        <div class="flex w-44 flex-col gap-1" role="group" aria-label="Day">
+          <Label label="Day" size="small" />
           <Select options={days} bind:value={() => String(store.admin.summaryDay), (day) => (store.admin.summaryDay = Number(day))} />
         </div>
         <Field label="Time" class="w-36"><Input type="time" bind:value={store.admin.summaryTime} /></Field>

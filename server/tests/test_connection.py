@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from immissing.app import Config, create_app
+from immissing.immich import ImmichClient, ImmichError, Problem
 
 from .fake_immich import KEY, FakeImmich
 from .test_app import H, connected, signed_up
@@ -97,3 +98,38 @@ def test_nothing_saved_yet(client: TestClient) -> None:
     signed_up(client)
     for data in ({"url": HOME, "apiKey": ""}, {"url": "", "apiKey": KEY}, {"url": "photos.example.com", "apiKey": KEY}):
         assert client.post("/api/immich/check", json=data, headers=H).status_code == 400
+
+
+@pytest.mark.parametrize(("start", "target", "followed"), [
+    ("http://photos.example.com", "https://photos.example.com", True),
+    ("https://photos.example.com", "https://photos.example.com/immich", True),
+    ("https://photos.example.com", "https://elsewhere.example.net", False),
+    ("https://photos.example.com", "https://photos.example.com.evil.example.net", False),
+    ("https://photos.example.com", "http://photos.example.com", False),
+])
+async def test_the_key_never_follows_a_redirect_to_another_server(start: str, target: str, followed: bool) -> None:
+    sent: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(f"{request.url.scheme}://{request.url.host}")
+        if len(sent) == 1:
+            return httpx.Response(302, headers={"location": f"{target}/api/server/version"})
+        return httpx.Response(200, json={"major": 3, "minor": 4, "patch": 3})
+
+    async with ImmichClient(start, KEY, transport=httpx.MockTransport(answer)) as c:
+        if followed:
+            assert str(await c.version()) == "3.4.3" and len(sent) == 2
+            return
+        with pytest.raises(ImmichError) as e:
+            await c.version()
+    assert e.value.problem is Problem.REDIRECTED and len(sent) == 1
+
+
+def test_a_redirect_is_explained(tmp_path: Path) -> None:
+    away = httpx.MockTransport(lambda r: httpx.Response(302, headers={"location": "https://elsewhere.example.net/api"}))
+    with TestClient(create_app(Config(data_dir=tmp_path / "data", check_every=3600, transport=lambda: away))) as c:
+        signed_up(c)
+        r = c.post("/api/immich/check", json={"url": HOME, "apiKey": KEY}, headers=H).json()
+        assert r["ok"] is False and "redirects to https://elsewhere.example.net." in r["message"]
+        state = c.put("/api/immich", json={"url": HOME, "apiKey": KEY}, headers=H).json()
+        assert state["status"]["problem"] == "The Immich address redirects to another server"

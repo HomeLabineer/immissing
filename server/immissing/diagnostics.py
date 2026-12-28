@@ -114,7 +114,7 @@ def _rules(rules: Rules) -> str:
 
     quiet = f"{r['quietFrom']}-{r['quietTo']}" if r["quietHours"] else "off"
     return (f"alert after {span(r['alertAfter'])}, repeat every {span(r['repeatEvery'])}, stop after {r['maxRepeats']}, "
-            f"no photos after {span(r['backAfter'])}, quiet hours {quiet}, all clear {'on' if r['allClear'] else 'off'}")
+            f"follow up after reconnecting {span(r['backAfter'])}, quiet hours {quiet}, all clear {'on' if r['allClear'] else 'off'}")
 
 
 def _version(name: str) -> str:
